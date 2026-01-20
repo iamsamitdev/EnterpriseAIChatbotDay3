@@ -1,0 +1,52 @@
+networks:
+  ai-network:
+    driver: bridge
+
+services:
+  # ----------------------------------------
+  # Service 1: Qdrant Vector DB
+  # ----------------------------------------
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant-prod
+    restart: always
+    ports:
+      - "6333:6333" # Port สำหรับ API
+      # - "6334:6334" # Port สำหรับ gRPC (ถ้าใช้)
+    volumes:
+      - ./qdrant_data:/qdrant/storage:z # Persist Data สำคัญมาก!
+    environment:
+      - QDRANT__SERVICE__API_KEY=your_qdrant_secret_key # ตั้งรหัสผ่านกันคนนอก
+    networks:
+      - ai-network
+
+  # ----------------------------------------
+  # Service 2: vLLM Inference Engine
+  # ----------------------------------------
+  vllm:
+    image: vllm/vllm-openai:latest
+    container_name: vllm-prod
+    restart: always
+    runtime: nvidia # บังคับใช้ GPU
+    ipc: host       # สำคัญมาก! แก้ปัญหา vLLM แครชเพราะแรม Share ไม่พอ
+    environment:
+      - HUGGING_FACE_HUB_TOKEN=your_hf_token # ถ้าใช้โมเดล Private
+    volumes:
+      - ./hf_cache:/root/.cache/huggingface # เก็บโมเดลไว้ ไม่ต้องโหลดใหม่ทุกครั้ง
+    ports:
+      - "8000:8000"
+    command: >
+      --model Qwen/Qwen2.5-1.5B-Instruct
+      --gpu-memory-utilization 0.90
+      --max-model-len 4096
+      --dtype auto
+      --api-key your_vllm_secret_key
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all # ใช้ GPU ทุกใบที่มี
+              capabilities: [gpu]
+    networks:
+      - ai-network

@@ -1,3 +1,4 @@
 00-setup-env/vllm/.gitignore
 00-setup-env/vllm/.venv/
 01-langchain-vllm/.venv/
+02-langchain-rag/.venv/
